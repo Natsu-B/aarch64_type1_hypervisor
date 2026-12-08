@@ -263,12 +263,6 @@ impl MemoryBlock {
     /// 2.  Reserved regions may partially overlap or span multiple regions; only the
     ///     overlapping portions are subtracted. Non-overlapping parts are ignored.
     pub fn check_regions(&mut self) -> Result<(), &'static str> {
-        const MAX_REGIONS: usize = 120; // A safe upper limit to allow for splits.
-        if self.region_size as usize > MAX_REGIONS
-            || self.reserved_region_size as usize > MAX_REGIONS
-        {
-            return Err("memory regions and reserved regions are too big");
-        }
         if self.reserved_region_size == 0 {
             self.allocatable = true;
             return Ok(()); // Nothing to do if there are no reserved regions.
@@ -1146,6 +1140,42 @@ mod tests {
         assert_eq!(allocator.check_regions(), Ok(()));
         assert_eq!(allocator.region_size, 1);
         assert!(allocator.allocatable);
+    }
+
+    #[test]
+    fn check_regions_accepts_full_free_list_when_no_split_is_needed() {
+        let mut allocator = MemoryBlock::init();
+        for i in 0..128 {
+            allocator
+                .add_region(&MemoryRegions::from_parts(0x1000 + i * 0x1000, 0x100))
+                .unwrap();
+        }
+        // Trimming the front of a region needs no extra slot.
+        allocator
+            .add_reserved_region(&MemoryRegions::from_parts(0x1000, 0x80))
+            .unwrap();
+        assert_eq!(allocator.check_regions(), Ok(()));
+        assert_eq!(allocator.region_size, 128);
+        assert_eq!(
+            allocator.regions[0],
+            MemoryRegions::from_parts(0x1080, 0x80)
+        );
+
+        // A split that does not fit is still reported.
+        let mut allocator = MemoryBlock::init();
+        for i in 0..128 {
+            allocator
+                .add_region(&MemoryRegions::from_parts(0x1000 + i * 0x1000, 0x100))
+                .unwrap();
+        }
+        allocator
+            .add_reserved_region(&MemoryRegions::from_parts(0x1040, 0x40))
+            .unwrap();
+        assert_eq!(
+            allocator.check_regions(),
+            Err("region buffer overflow after splitting")
+        );
+        assert!(!allocator.allocatable);
     }
 
     #[test]
