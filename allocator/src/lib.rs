@@ -104,14 +104,18 @@ impl<const MAX_ALLOCATABLE_BYTES: usize, const LEVELS: usize>
     /// # Panics
     /// Panics if initialization fails unexpectedly (should not happen with correct usage).
     pub fn init(&'static self) {
-        // Initialize the range list allocator.
-        let range_list_allocator_guard = self.range_list_allocator.lock();
-        if range_list_allocator_guard.get().is_none() {
-            let range_list_allocator = range_list_allocator::MemoryBlock::init();
-            // NOTE: Memory regions should be added here before initializing the buddy allocator.
-            range_list_allocator_guard
-                .set(range_list_allocator)
-                .unwrap();
+        // Initialize the range list allocator. The guard is released before the
+        // buddy lock is taken: `alloc` nests the locks buddy -> range-list, so
+        // holding them in the opposite order here could deadlock.
+        {
+            let range_list_allocator_guard = self.range_list_allocator.lock();
+            if range_list_allocator_guard.get().is_none() {
+                let range_list_allocator = range_list_allocator::MemoryBlock::init();
+                // NOTE: Memory regions should be added here before initializing the buddy allocator.
+                range_list_allocator_guard
+                    .set(range_list_allocator)
+                    .unwrap();
+            }
         }
 
         // Initialize the buddy allocator.
