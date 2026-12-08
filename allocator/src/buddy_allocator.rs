@@ -32,6 +32,17 @@ impl<const MAX_ALLOCATABLE_BYTES: usize, const LEVELS: usize>
     const MINIMUM_ALLOCATABLE_BYTES_LEVELS: usize =
         MINIMUM_ALLOCATABLE_BYTES.trailing_zeros() as usize;
 
+    /// Rejects parameter combinations the level arithmetic cannot handle.
+    /// Evaluated when `new` is instantiated, so a mismatch fails the build
+    /// instead of indexing `free_list` out of bounds at run time.
+    const VALID_PARAMETERS: () = assert!(
+        MAX_ALLOCATABLE_BYTES.is_power_of_two()
+            && MAX_ALLOCATABLE_BYTES >= MINIMUM_ALLOCATABLE_BYTES
+            && LEVELS == crate::levels_value(MAX_ALLOCATABLE_BYTES),
+        "MAX_ALLOCATABLE_BYTES must be a power of two no smaller than \
+         MINIMUM_ALLOCATABLE_BYTES, and LEVELS must equal levels!(MAX_ALLOCATABLE_BYTES)"
+    );
+
     fn required_size(layout: Layout) -> usize {
         max(layout.size(), layout.align()).max(MINIMUM_ALLOCATABLE_BYTES)
     }
@@ -50,6 +61,7 @@ impl<const MAX_ALLOCATABLE_BYTES: usize, const LEVELS: usize>
     }
 
     pub(crate) fn new() -> Self {
+        let () = Self::VALID_PARAMETERS;
         pr_debug!("buddy_allocator: init");
         Self {
             free_list: core::array::from_fn(|_| IntrusiveLinkedList::new()),
