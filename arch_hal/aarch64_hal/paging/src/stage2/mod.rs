@@ -184,6 +184,13 @@ impl Stage2Paging {
         num_of_tables: usize,
         allocator: &'static allocator::DefaultAllocator,
     ) -> Result<usize, PagingErr> {
+        // Validate before allocating: the top-level table has no release path.
+        if data[0].size == 0 {
+            return Err(PagingErr::ZeroSizedPage);
+        }
+        if (data[0].pa | data[0].ipa | data[0].size) & (PAGE_TABLE_SIZE - 1) != 0 {
+            return Err(PagingErr::UnalignedPage);
+        }
         let table_addr = allocator
             .allocate_with_size_and_align(
                 PAGE_TABLE_SIZE * num_of_tables,
@@ -202,12 +209,6 @@ impl Stage2Paging {
         let mut pa = data[0].pa;
         let mut ipa = data[0].ipa;
         let mut size = data[0].size;
-        if data[0].size == 0 {
-            return Err(PagingErr::ZeroSizedPage);
-        }
-        if (data[0].pa | data[0].ipa | data[0].size) & (PAGE_TABLE_SIZE - 1) != 0 {
-            return Err(PagingErr::UnalignedPage);
-        }
         loop {
             if i == data.len() {
                 break;
