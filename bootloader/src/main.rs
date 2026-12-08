@@ -766,7 +766,7 @@ extern "C" fn main(argc: usize, argv: *const *const u8) -> ! {
 
         let mut reserved_memory = GLOBAL_ALLOCATOR.trim_for_boot(0x1000 * 0x1000).unwrap();
         println!("allocator closed");
-        reserved_memory.push((program_start, stack_start));
+        reserved_memory.push((program_start, stack_start - program_start));
         reserved_memory.push((el1_stack_base, EL1_STACK_BYTES));
 
         for (addr, size) in &reserved_memory {
