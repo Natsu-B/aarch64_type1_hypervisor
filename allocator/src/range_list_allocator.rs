@@ -746,9 +746,15 @@ impl MemoryBlock {
 
         let layout =
             Layout::from_size_align(reserve_bytes, align).map_err(|_| "invalid reserve size")?;
-        let allocate = self
-            .allocate_region(reserve_bytes, align)
-            .ok_or("allocation failed")?;
+        // A zero-byte reserve keeps nothing free; there is no chunk to carve out.
+        let allocate = if reserve_bytes == 0 {
+            None
+        } else {
+            Some(
+                self.allocate_region(reserve_bytes, align)
+                    .ok_or("allocation failed")?,
+            )
+        };
 
         for region in &self.reserved_regions[..self.reserved_region_size as usize] {
             out.push((region.address, region.size));
@@ -759,7 +765,9 @@ impl MemoryBlock {
         self.region_capacity = self.regions.len() as u32; // 128 for inline storage.
         self.region_size = 0;
 
-        self.deallocate_region(allocate, layout);
+        if let Some(allocate) = allocate {
+            self.deallocate_region(allocate, layout);
+        }
         Ok(())
     }
 

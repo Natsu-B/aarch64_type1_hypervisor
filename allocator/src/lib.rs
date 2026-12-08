@@ -492,6 +492,38 @@ mod tests {
     }
 
     #[test]
+    fn trim_for_boot_without_reserve_leaves_no_free_memory() {
+        const HEAP_SIZE: usize = 0x3_000;
+
+        #[repr(align(4096))]
+        struct Heap([u8; HEAP_SIZE]);
+
+        static TRIM_ALLOCATOR: MemoryAllocator<4096, { levels!(4096) }> = MemoryAllocator::new();
+
+        let mut heap = Heap([0; HEAP_SIZE]);
+        let heap_base = heap.0.as_mut_ptr() as usize;
+
+        TRIM_ALLOCATOR.init();
+        TRIM_ALLOCATOR
+            .add_available_region(heap_base, HEAP_SIZE)
+            .unwrap();
+        TRIM_ALLOCATOR.finalize().unwrap();
+
+        let page = TRIM_ALLOCATOR
+            .allocate_with_size_and_align(0x1_000, 0x1_000)
+            .unwrap();
+
+        let reserved = TRIM_ALLOCATOR.trim_for_boot(0).unwrap();
+        assert_eq!(reserved, [(page, 0x1_000)]);
+
+        let mut free_regions = 0;
+        TRIM_ALLOCATOR
+            .for_each_free_region(|_, _| free_regions += 1)
+            .unwrap();
+        assert_eq!(free_regions, 0);
+    }
+
+    #[test]
     fn range_path_keeps_free_list_page_granular() {
         const HEAP_SIZE: usize = 0x3_000;
 
