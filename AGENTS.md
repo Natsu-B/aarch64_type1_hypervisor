@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-This is a Rust `no_std` workspace for an AArch64 type-1 hypervisor targeting QEMU `virt` and Raspberry Pi boards. Root crates are listed in `Cargo.toml`. Main boot paths live in `bootloader/` (`elf-hypervisor` for QEMU/U-Boot) and `rpi_boot/` (Raspberry Pi entry). Hardware and platform support is split into `arch_hal/`, `pci/`, `virtio/`, `dtb/`, and `elf/`. Runtime utilities live in `allocator/`, `mutex/`, `typestate/`, and `intrusive_linked_list/`. Tests are usually in per-crate `tests/` directories; integration assets and scripts include `u-boot/`, `run.sh`, `create_linux_bin.sh`, and `xtest.txt`.
+This is a Rust `no_std` workspace for an AArch64 type-1 hypervisor targeting QEMU `virt` and Raspberry Pi boards. Root crates are listed in `Cargo.toml`. Main boot paths live in `bootloader/` (`elf-hypervisor` for QEMU/U-Boot) and `rpi_boot/` (Raspberry Pi entry). Hardware and platform support is split into `arch_hal/`, `pci/`, `virtio/`, `dtb/`, and `elf/`. Runtime utilities live in `allocator/`, `mutex/`, `typestate/`, and `intrusive_linked_list/`. Tests are usually in per-crate `tests/` directories; integration assets and scripts include `u-boot/`, `run.sh`, `create_linux_bin.sh`, and `xtest.txt`. Lean 4 proofs of the `allocator` crate live in `proofs/allocator/`; its `README.md` lists what is and is not proved.
 
 ## Build, Test, and Development Commands
 
@@ -16,6 +16,8 @@ cargo xbuild rpi4     # build Raspberry Pi 4 target
 cargo xtest           # run std, UEFI/QEMU, and U-Boot/QEMU tests
 cargo xtest --help    # show xtest filters and forwarding options
 ```
+
+The allocator proofs are checked with `nix build --accept-flake-config .#allocator-proofs`; `nix develop --accept-flake-config .#lean` opens a shell with Lean and Mathlib. The Lean models are written by hand, so a change to `allocator/src/` needs the matching change in `proofs/allocator/`.
 
 For CI-equivalent local runs, prefer `nix develop --accept-flake-config --command <cmd>`. Initialize firmware before boot tests: `git submodule update --init --recursive && (cd u-boot && ./init.sh)`.
 
